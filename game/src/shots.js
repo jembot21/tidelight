@@ -6,6 +6,7 @@ import { BASE_WIDTH } from './config.js';
 export function stageShot(name, state, seed) {
   state.mode = 'playing';
   state.time = 42;
+  state.seaPhase = 1.15;
   state.seed = seed;
   state.roster = ['mote', 'dart', 'shroud', 'splitter', 'wraith', 'lure', 'gloom', 'ember'];
   state.ranks = [0, 0, 0, 0, 0, 0];
@@ -49,12 +50,19 @@ export function stageShot(name, state, seed) {
       ['dart', 334, 426], ['mote', 1031, 299], ['wraith', 475, 472], ['gloom', 876, 482],
       ['mote', 350, 282], ['dart', 987, 397], ['splitter', 583, 251], ['mote', 734, 436],
       ['mote', 944, 335], ['lure', 405, 374], ['shroud', 1008, 472], ['dart', 538, 426],
+      ['ember', 289, 492], ['mote', 372, 555], ['dart', 483, 578], ['wraith', 568, 489],
+      ['splitter', 719, 574], ['lure', 821, 548], ['mote', 942, 585], ['ember', 1030, 548],
     ].map(([kind, x, y], index) => createWisp(kind, x, y, index * 0.71, 5));
     state.popups = [
       { text: '+320', x: 701, y: 305, life: 0.8, risk: false },
       { text: '+320', x: 773, y: 237, life: 0.6, risk: false },
+      { text: 'SHORE RISK x2!', x: 836, y: 602, life: 0.8, risk: true },
     ];
-    state.bursts = [{ x: 701, y: 321, radius: 12, color: '#93f7df', life: 0.2 }, { x: 773, y: 253, radius: 12, color: '#ff8baf', life: 0.3 }];
+    state.bursts = [
+      { x: 701, y: 321, radius: 12, color: '#93f7df', life: 0.2 },
+      { x: 773, y: 253, radius: 12, color: '#ff8baf', life: 0.3 },
+      { x: 836, y: 575, radius: 14, color: '#ffe49a', life: 0.24 },
+    ];
     state.banner = null;
   } else if (name === 'play') {
     state.tide = 2;

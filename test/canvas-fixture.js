@@ -3,7 +3,7 @@
 export function recordingCanvas() {
   const texts = [];
   const gradient = { addColorStop() {} };
-  const methods = ['save', 'restore', 'translate', 'rotate', 'beginPath', 'closePath',
+  const methods = ['save', 'restore', 'translate', 'rotate', 'scale', 'setLineDash', 'strokeText', 'beginPath', 'closePath',
     'moveTo', 'lineTo', 'arc', 'ellipse', 'quadraticCurveTo', 'fill', 'stroke',
     'fillRect', 'strokeRect'];
   const ctx = {

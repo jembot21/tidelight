@@ -23,6 +23,14 @@ for (const name of ['game', 'screenshots']) {
 const expected = ['1-cover.jpg', '2-play.jpg', '3-shop.jpg', '4-end.jpg'];
 const captures = readdirSync(join(output, 'screenshots')).filter(name => !name.startsWith('.')).sort();
 const complete = captures.length === expected.length && expected.every((name, index) => captures[index] === name);
+let screenshotsWithinBudget = true;
+for (const name of captures) {
+  const stats = statSync(join(output, 'screenshots', name));
+  const ok = stats.isFile() && stats.size <= 256 * 1024;
+  console.log(`${name}: ${stats.size} bytes ${ok ? 'OK' : 'OVER'}`);
+  screenshotsWithinBudget &&= ok;
+}
+if (!screenshotsWithinBudget) throw new Error('Screenshot files must each be at most 256 KiB.');
 if (complete) {
   const dossier = buildDossier(output, {
     text_max_bytes: 163840,

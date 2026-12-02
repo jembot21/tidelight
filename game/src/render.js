@@ -11,7 +11,7 @@ function pathPolygon(ctx, points) {
 
 function drawSea(ctx, state) {
   const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-  gradient.addColorStop(0, '#080e25'); gradient.addColorStop(0.7, '#0a1831'); gradient.addColorStop(1, '#10283b');
+  gradient.addColorStop(0, '#080e25'); gradient.addColorStop(0.55, '#102c43'); gradient.addColorStop(1, '#164754');
   ctx.fillStyle = gradient; ctx.fillRect(0, 0, WIDTH, HEIGHT);
   const random = seededRandom(state.seed || 1);
   for (let i = 0; i < 110; i++) {
@@ -19,11 +19,36 @@ function drawSea(ctx, state) {
     ctx.fillStyle = `rgba(124,177,188,${0.08 + random() * 0.17})`;
     ctx.fillRect(x, y, 1 + random() * 2, 1);
   }
-  ctx.strokeStyle = 'rgba(88,155,174,0.13)'; ctx.lineWidth = 1;
-  for (let band = 0; band < 7; band++) {
-    const y = 174 + band * 62 + Math.sin(state.time * 0.22 + band) * 3;
-    ctx.beginPath(); ctx.moveTo(210, y);
-    for (let x = 210; x <= 1070; x += 35) ctx.lineTo(x, y + Math.sin(x * 0.014 + state.time * 0.4 + band) * 5);
+  // Three bounded parallax layers; the staged clock fixes a mid-crest phase.
+  const phase = state.seaPhase ?? state.time * 0.24;
+  for (let band = 0; band < 3; band++) {
+    const base = 333 + band * 119;
+    const crest = x => base + Math.sin(x * (0.009 - band * 0.001) + phase * (1 + band * 0.3) + band * 1.8) * (15 + band * 5)
+      + Math.sin(x * 0.023 - phase + band) * 4;
+    ctx.beginPath(); ctx.moveTo(0, crest(0));
+    for (let x = 16; x <= WIDTH; x += 16) ctx.lineTo(x, crest(x));
+    ctx.lineTo(WIDTH, SHORE_Y); ctx.lineTo(0, SHORE_Y); ctx.closePath();
+    const wash = ctx.createLinearGradient(0, base - 24, 0, SHORE_Y);
+    wash.addColorStop(0, `rgba(72,173,177,${0.09 + band * 0.025})`);
+    wash.addColorStop(1, 'rgba(15,54,67,0)'); ctx.fillStyle = wash; ctx.fill();
+    ctx.strokeStyle = `rgba(157,232,220,${0.24 + band * 0.07})`; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, crest(0));
+    for (let x = 16; x <= WIDTH; x += 16) ctx.lineTo(x, crest(x));
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(172,235,222,0.18)'; ctx.lineWidth = 2;
+    for (let x = 24; x < WIDTH; x += 113) {
+      ctx.beginPath(); ctx.moveTo(x, crest(x) + 5); ctx.lineTo(x + 23, crest(x + 23) + 5); ctx.stroke();
+    }
+  }
+  if (state.boss) {
+    // Fixed count, no particle allocation; deterministic even on frozen shots.
+    ctx.strokeStyle = 'rgba(168,207,224,0.18)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 64; i++) {
+      const x = (i * 137 + state.time * 32) % (WIDTH + 40);
+      const y = 150 + (i * 79 + state.time * 180) % 450;
+      ctx.moveTo(x, y); ctx.lineTo(x - 9, Math.min(SHORE_Y, y + 22));
+    }
     ctx.stroke();
   }
   if (state.boss?.eclipse) {
@@ -39,6 +64,10 @@ function drawBeam(ctx, state) {
   const dim = beam.dim > 0 ? 0.56 : 1;
   const color = beam.overburn ? `rgba(255,220,143,${0.29 * dim})` : `rgba(255,195,104,${0.20 * dim})`;
   ctx.save();
+  // Halo stays outside the cone; none of these paths participate in beamHits.
+  ctx.strokeStyle = `rgba(255,203,118,${0.12 * dim})`;
+  ctx.lineWidth = 24; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(LAMP.x, LAMP.y); ctx.lineTo(endX, endY); ctx.stroke();
   pathPolygon(ctx, [
     [LAMP.x, LAMP.y],
     [LAMP.x + Math.cos(beam.angle - spread) * BEAM_LENGTH, LAMP.y + Math.sin(beam.angle - spread) * BEAM_LENGTH],
@@ -50,12 +79,29 @@ function drawBeam(ctx, state) {
   ctx.fillStyle = gradient; ctx.fill();
   ctx.strokeStyle = beam.overburn ? 'rgba(255,229,171,0.7)' : 'rgba(255,204,125,0.34)';
   ctx.lineWidth = beam.overburn ? 3 : 1; ctx.stroke();
+  const core = ctx.createLinearGradient(LAMP.x, LAMP.y, endX, endY);
+  core.addColorStop(0, `rgba(255,249,212,${0.9 * dim})`);
+  core.addColorStop(1, `rgba(255,224,158,${0.3 * dim})`);
+  ctx.strokeStyle = core; ctx.lineWidth = beam.overburn ? 5 : 3;
+  ctx.beginPath(); ctx.moveTo(LAMP.x, LAMP.y); ctx.lineTo(endX, endY); ctx.stroke();
+  // Keep the water reflection on the visible sea when the cone reaches past it.
+  const verticalRoom = Math.sin(beam.angle) < 0 ? LAMP.y - 170 : SHORE_Y - 30 - LAMP.y;
+  const poolDistance = Math.min(BEAM_LENGTH * 0.7, verticalRoom / Math.max(0.001, Math.abs(Math.sin(beam.angle))));
+  const poolX = LAMP.x + Math.cos(beam.angle) * poolDistance;
+  const poolY = LAMP.y + Math.sin(beam.angle) * poolDistance;
+  const pool = ctx.createRadialGradient(poolX, poolY, 0, poolX, poolY, 83);
+  pool.addColorStop(0, `rgba(255,224,153,${0.22 * dim})`);
+  pool.addColorStop(1, 'rgba(255,200,105,0)');
+  ctx.fillStyle = pool; ctx.beginPath(); ctx.ellipse(poolX, poolY, 83, 30, beam.angle, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
 function drawLighthouse(ctx, time) {
   // A cut-paper tower: its lantern and the beam share exactly LAMP.
   ctx.save(); ctx.translate(LAMP.x, LAMP.y);
+  const halo = ctx.createRadialGradient(0, 0, 7, 0, 0, 69);
+  halo.addColorStop(0, 'rgba(255,208,123,0.27)'); halo.addColorStop(1, 'rgba(255,180,80,0)');
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, 69, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#234456'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.ellipse(0, 93, 91, 22, 0, 0, Math.PI * 2); ctx.stroke();
   pathPolygon(ctx, [[-76, 94], [-55, 67], [-24, 73], [4, 61], [47, 74], [74, 97], [30, 107], [-45, 104]]);
@@ -69,10 +115,12 @@ function drawLighthouse(ctx, time) {
   pathPolygon(ctx, [[-20, 38], [20, 38], [22, 51], [-22, 51]]);
   ctx.fillStyle = '#c0785b'; ctx.fill();
   ctx.fillStyle = '#1b3040'; ctx.fillRect(-5, 65, 10, 19);
+  ctx.fillStyle = '#ffd28a'; ctx.shadowColor = '#ffad55'; ctx.shadowBlur = 13;
+  ctx.fillRect(-4, 25, 8, 9); ctx.fillRect(-3, 55, 6, 8); ctx.shadowBlur = 0;
   ctx.fillStyle = '#718991'; ctx.fillRect(-27, 16, 54, 5);
   ctx.strokeStyle = '#b4c0ac'; ctx.lineWidth = 1.5;
   ctx.strokeRect(-26, 9, 52, 9);
-  ctx.fillStyle = '#ebba6a'; ctx.shadowBlur = 16; ctx.shadowColor = '#ffc16a';
+  ctx.fillStyle = '#ffd28a'; ctx.shadowBlur = 26; ctx.shadowColor = '#ffb35e';
   ctx.fillRect(-18, -12, 36, 23); ctx.shadowBlur = 0;
   ctx.fillStyle = '#fff1c3'; ctx.fillRect(-4, -10, 8, 20);
   ctx.strokeStyle = '#354b55'; ctx.lineWidth = 3;
@@ -84,11 +132,37 @@ function drawLighthouse(ctx, time) {
   ctx.restore();
 }
 
+// Weak keys release histories when wisps leave play. At most eight samples per wisp.
+const wakes = new WeakMap();
+function drawWake(ctx, wisp, time) {
+  let wake = wakes.get(wisp);
+  if (!wake || time < wake.time) {
+    wake = { time, points: Array.from({ length: 8 }, (_, i) => ({
+      x: wisp.x + Math.sin(wisp.phase + i * 0.5) * i * 0.7,
+      y: wisp.y - i * 5,
+    })) };
+    wakes.set(wisp, wake);
+  } else if (time - wake.time >= 0.045) {
+    wake.points.unshift({ x: wisp.x, y: wisp.y });
+    wake.points.length = Math.min(8, wake.points.length); wake.time = time;
+  }
+  ctx.save(); ctx.strokeStyle = KINDS[wisp.kind].color; ctx.lineCap = 'round';
+  for (let i = wake.points.length - 1; i > 0; i--) {
+    ctx.globalAlpha = (1 - i / 8) * 0.32; ctx.lineWidth = (1 - i / 8) * 7;
+    ctx.beginPath(); ctx.moveTo(wake.points[i].x, wake.points[i].y);
+    ctx.lineTo(wake.points[i - 1].x, wake.points[i - 1].y); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawWisp(ctx, wisp, time) {
-  const color = KINDS[wisp.kind].color; const r = wisp.radius;
+  const color = KINDS[wisp.kind].color; const r = wisp.radius * 1.2;
   ctx.save(); ctx.translate(wisp.x, wisp.y + Math.sin(time * 5 + wisp.phase) * 2);
   const urgency = Math.max(0, Math.min(1, (wisp.y - 220) / 370));
-  ctx.shadowColor = color; ctx.shadowBlur = 10 + urgency * 18;
+  const halo = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 2.5);
+  halo.addColorStop(0, `${color}55`); halo.addColorStop(1, `${color}00`);
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, r * 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowColor = color; ctx.shadowBlur = 16 + urgency * 18;
   ctx.globalAlpha = wisp.hit > 0 ? 1 : 0.65 + urgency * 0.35;
   if (wisp.kind === 'mote') {
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.fill();
@@ -185,12 +259,14 @@ function drawShore(ctx, state) {
 }
 
 function drawBursts(ctx, state) {
-  for (const burst of state.bursts) {
-    const alpha = Math.max(0, burst.life / 0.42);
+  // Cap work at 24 bursts × 16 rays; particles are drawn, never accumulated.
+  for (const burst of state.bursts.slice(-24)) {
+    const alpha = Math.max(0, Math.min(1, burst.life / 0.42));
     ctx.save(); ctx.globalAlpha = alpha;
     ctx.strokeStyle = burst.color; ctx.lineWidth = 2;
-    for (let i = 0; i < 8; i++) {
-      const angle = i * Math.PI / 4;
+    ctx.beginPath(); ctx.arc(burst.x, burst.y, burst.radius + (1 - alpha) * 43, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 16; i++) {
+      const angle = i * Math.PI / 8;
       const inner = burst.radius * (0.4 + (1 - alpha) * 0.45);
       const outer = inner + 6 + (1 - alpha) * 18;
       ctx.beginPath();
@@ -210,6 +286,7 @@ export function renderFrame(ctx, state) {
   drawSea(ctx, state);
   drawBeam(ctx, state);
   drawLighthouse(ctx, state.time);
+  for (const wisp of state.wisps) if (!wisp.dead) drawWake(ctx, wisp, state.time);
   for (const wisp of state.wisps) if (!wisp.dead) drawWisp(ctx, wisp, state.time);
   drawBoss(ctx, state.boss, state.time);
   drawBursts(ctx, state);
