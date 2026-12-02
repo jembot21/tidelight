@@ -1,0 +1,6 @@
+{
+  "name": "tidelight",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/logic.test.js test/runtime.test.js", "start": "node serve.ts" }
+}
