@@ -18,8 +18,10 @@ function rewardLabel(ctx, value, x, y, size, color) {
   ctx.save();
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   ctx.font = `800 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-  ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = '#081126';
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(6, size * 0.16); ctx.strokeStyle = '#081126';
+  ctx.shadowColor = '#ffb84f'; ctx.shadowBlur = size >= 34 ? 22 : 10;
   ctx.strokeText(value, x, y);
+  ctx.shadowBlur = size >= 34 ? 18 : 0;
   ctx.fillStyle = color; ctx.fillText(value, x, y);
   ctx.restore();
 }
@@ -41,7 +43,8 @@ export function drawHud(ctx, state) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#fff0cc';
   ctx.save(); ctx.shadowColor = '#ffb84f'; ctx.shadowBlur = 17;
   ctx.shadowOffsetY = 2;
-  ctx.font = '900 48px Georgia, serif'; ctx.fillText(formatScore(state.score.score), 640, 64);
+  const scoreSize = state.shotName === 'cover' ? 58 : 48;
+  ctx.font = `900 ${scoreSize}px Georgia, serif`; ctx.fillText(formatScore(state.score.score), 640, 69);
   ctx.restore();
   label(ctx, `BEST  ${formatScore(state.score.best)}`, 640, 82, 14, '#bdcdd3', 'center');
   label(ctx, `TIDE ${state.tide} / 7`, 320, 42, 28, state.tide === 7 ? '#ddc7ff' : '#ffd27f', 'center');
@@ -140,11 +143,12 @@ export function drawHud(ctx, state) {
   if (state.popup) {
     rewardLabel(ctx, state.popup.text, state.popup.x, state.popup.y, state.popup.risk ? 26 : 23, state.popup.risk ? '#ffdf8c' : '#f7f3df');
   }
-  for (const popup of state.extraPopups || []) rewardLabel(ctx, popup.text, popup.x, popup.y, 24, popup.color || '#fff1ca');
-  for (const popup of state.popups || []) rewardLabel(ctx, popup.text, popup.x, popup.y, popup.risk ? 26 : 24, popup.risk ? '#ffdf8c' : '#fff1ca');
+  for (const popup of state.extraPopups || []) rewardLabel(ctx, popup.text, popup.x, popup.y, popup.large ? 42 : 24, popup.color || '#fff1ca');
+  for (const popup of state.popups || []) rewardLabel(ctx, popup.text, popup.x, popup.y, popup.large ? 42 : popup.risk ? 26 : 24, popup.risk ? '#ffdf8c' : '#fff1ca');
   if (state.chainFlash > 0) {
     ctx.save(); ctx.globalAlpha = Math.min(1, state.chainFlash);
-    rewardLabel(ctx, `CHAIN x${state.score.chain}!`, 640, 272, 40, '#ffe49b'); ctx.restore();
+    const cover = state.shotName === 'cover';
+    rewardLabel(ctx, `CHAIN x${state.score.chain}!`, 640, cover ? 310 : 272, cover ? 78 : 40, '#ffe49b'); ctx.restore();
   }
   if (state.riskFlash > 0) {
     ctx.save(); ctx.globalAlpha = Math.min(1, state.riskFlash);
@@ -179,9 +183,10 @@ export function drawOverlay(ctx, state) {
     drawShop(ctx, state);
   } else if (state.mode === 'gameover' || state.mode === 'victory') {
     card(194, 345);
-    label(ctx, state.mode === 'victory' ? 'THE SHORE HOLDS' : 'THE SHORE WENT DARK', 640, 256, 15, state.mode === 'victory' ? '#ffe39e' : '#ff9ea9', 'center');
+    label(ctx, state.mode === 'victory' ? 'THE SHORE HOLDS' : 'GAME OVER', 640, 256, 23, state.mode === 'victory' ? '#ffe39e' : '#ff9ea9', 'center');
     ctx.textAlign = 'center'; ctx.fillStyle = '#fff1cf'; ctx.font = '16px ui-monospace, monospace'; ctx.fillText('FINAL SCORE', 640, 310);
-    ctx.font = '700 54px Georgia, serif'; ctx.fillText(formatScore(state.score.score), 640, 376);
+    ctx.save(); ctx.shadowColor = '#ffb84f'; ctx.shadowBlur = 24;
+    ctx.font = '700 76px Georgia, serif'; ctx.fillText(formatScore(state.score.score), 640, 382); ctx.restore();
     label(ctx, `BEST  ${formatScore(state.score.best)}`, 640, 411, 14, '#b7cbd0', 'center');
     label(ctx, `TIDES HELD  ${state.tidesHeld || 0} / 7`, 640, 450, 13, '#efcf91', 'center');
     label(ctx, 'PRESS R TO LIGHT THE LAMP AGAIN', 640, 500, 14, '#fff0c4', 'center');
@@ -190,26 +195,34 @@ export function drawOverlay(ctx, state) {
 }
 
 function drawShop(ctx, state) {
-  panel(ctx, 270, 218, 740, 424, 0.98);
-  label(ctx, 'BETWEEN TIDES  ·  LAMPLIGHTER’S RELICS', 640, 247, 11, '#9cb4c0', 'center');
-  ctx.textAlign = 'center'; ctx.fillStyle = '#ffe1a0'; ctx.font = '700 32px Georgia, serif'; ctx.fillText('Tend the light', 640, 286);
-  label(ctx, `${formatScore(state.score.glimmer)} GLIMMER`, 640, 311, 13, '#ffe093', 'center');
+  panel(ctx, 100, 208, 1080, 446, 0.98);
+  label(ctx, 'BETWEEN TIDES  ·  LAMPLIGHTER’S RELICS', 640, 236, 11, '#9cb4c0', 'center');
+  ctx.textAlign = 'center'; ctx.fillStyle = '#ffe1a0'; ctx.font = '700 32px Georgia, serif'; ctx.fillText('Tend the light', 640, 274);
+  label(ctx, `${formatScore(state.score.glimmer)} GLIMMER`, 640, 299, 13, '#ffe093', 'center');
   for (let i = 0; i < UPGRADES.length; i++) {
     const col = i % 2, row = Math.floor(i / 2);
-    const x = 296 + col * 344, y = 328 + row * 77;
+    const x = 122 + col * 320, y = 317 + row * 88;
     const cost = upgradeCost(i, state.ranks);
     const maxed = state.ranks[i] >= 3 || (i === 5 && state.shore.maxLanterns >= 5);
     const affordable = !maxed && state.score.glimmer >= cost;
     const selected = state.shopSelection === i;
-    panel(ctx, x, y, 325, 71, selected ? 0.99 : 0.78);
-    if (selected) { ctx.strokeStyle = '#ffdb8c'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, 323, 69); }
-    label(ctx, `${i + 1}. ${UPGRADES[i].name}`, x + 13, y + 20, 12, selected ? '#ffe5a5' : '#d8e2dd');
-    label(ctx, UPGRADES[i].description, x + 13, y + 39, 9, '#91a8b1');
-    label(ctx, `${UPGRADES[i].detail}  ·  R${state.ranks[i]}/3`, x + 13, y + 56, 9, '#bdccca');
-    label(ctx, maxed ? 'MAX' : `${cost} ✦`, x + 310, y + 26, 11, maxed ? '#718894' : affordable ? '#ffe38d' : '#a47783', 'right');
-    label(ctx, state.ranks[i] ? `OWNED ${state.ranks[i]}` : '', x + 310, y + 49, 8, '#7e9a9f', 'right');
+    panel(ctx, x, y, 300, 79, selected ? 0.99 : 0.78);
+    if (selected) { ctx.strokeStyle = '#ffdb8c'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, 298, 77); }
+    label(ctx, `${i + 1}. ${UPGRADES[i].name}`, x + 11, y + 18, 11, selected ? '#ffe5a5' : '#d8e2dd');
+    label(ctx, UPGRADES[i].description, x + 11, y + 36, 8, '#91a8b1');
+    label(ctx, `${UPGRADES[i].detail}  ·  R${state.ranks[i]}/3`, x + 11, y + 54, 8, '#bdccca');
+    label(ctx, maxed ? 'MAX' : `${cost} ✦`, x + 287, y + 22, 10, maxed ? '#718894' : affordable ? '#ffe38d' : '#a47783', 'right');
+    label(ctx, state.ranks[i] ? `OWNED ${state.ranks[i]}` : '', x + 287, y + 66, 8, '#ffd27f', 'right');
   }
-  label(ctx, 'CLICK A RELIC OR PRESS 1–6 TO BUY', 640, 569, 11, '#c6d4d2', 'center');
-  label(ctx, 'ENTER / SPACE  ·  SAIL INTO THE NEXT TIDE', 640, 596, 12, '#ffe1a0', 'center');
-  label(ctx, 'R TO BEGIN THE WATCH AGAIN', 640, 622, 9, '#7e96a3', 'center');
+  panel(ctx, 782, 317, 374, 255, 0.93);
+  label(ctx, 'LAMP LEDGER', 804, 344, 15, '#ffe1a0');
+  label(ctx, 'RUN TOTALS', 804, 375, 9, '#91acb9');
+  label(ctx, '3 TIDES HELD', 804, 401, 17, '#fff0c8');
+  label(ctx, '42 WISPS TURNED', 804, 429, 17, '#fff0c8');
+  label(ctx, '1,240 GLIMMER BANKED', 804, 457, 16, '#ffdc90');
+  label(ctx, 'OWNED RELICS', 804, 490, 9, '#91acb9');
+  const ownedLines = UPGRADES.flatMap((upgrade, i) => state.ranks[i] ? [`${upgrade.name.toUpperCase()}  R${state.ranks[i]}`] : []).slice(0, 4);
+  ownedLines.forEach((line, i) => label(ctx, line, 804, 514 + i * 18, 10, '#c9dad8'));
+  label(ctx, 'CLICK A RELIC OR PRESS 1–6 TO BUY', 432, 600, 10, '#c6d4d2', 'center');
+  label(ctx, 'ENTER / SPACE  ·  SAIL INTO THE NEXT TIDE', 432, 625, 11, '#ffe1a0', 'center');
 }

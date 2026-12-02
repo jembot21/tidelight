@@ -8,6 +8,7 @@ export function stageShot(name, state, seed) {
   state.time = 42;
   state.seaPhase = 1.15;
   state.seed = seed;
+  state.shotName = name;
   state.roster = ['mote', 'dart', 'shroud', 'splitter', 'wraith', 'lure', 'gloom', 'ember'];
   state.ranks = [0, 0, 0, 0, 0, 0];
   state.score.score = 32740;
@@ -31,7 +32,8 @@ export function stageShot(name, state, seed) {
 
   if (name === 'cover') {
     state.tide = 5;
-    state.score.score = 68240;
+    state.score.score = 61400;
+    state.score.best = 68240;
     state.score.glimmer = 920;
     state.score.chain = 12;
     state.boss = createBoss(5);
@@ -52,29 +54,32 @@ export function stageShot(name, state, seed) {
       ['mote', 944, 335], ['lure', 405, 374], ['shroud', 1008, 472], ['dart', 538, 426],
       ['ember', 289, 492], ['mote', 372, 555], ['dart', 483, 578], ['wraith', 568, 489],
       ['splitter', 719, 574], ['lure', 821, 548], ['mote', 942, 585], ['ember', 1030, 548],
+      ['mote', 621, 397], ['dart', 684, 467], ['gloom', 757, 516],
     ].map(([kind, x, y], index) => createWisp(kind, x, y, index * 0.71, 5));
     state.popups = [
       { text: '+320', x: 701, y: 305, life: 0.8, risk: false },
       { text: '+320', x: 773, y: 237, life: 0.6, risk: false },
       { text: 'SHORE RISK x2!', x: 836, y: 602, life: 0.8, risk: true },
+      { text: '+3,200', x: 644, y: 376, life: 0.85, risk: false, large: true },
     ];
     state.bursts = [
       { x: 701, y: 321, radius: 12, color: '#93f7df', life: 0.2 },
       { x: 773, y: 253, radius: 12, color: '#ff8baf', life: 0.3 },
       { x: 836, y: 575, radius: 14, color: '#ffe49a', life: 0.24 },
+      { x: 644, y: 392, radius: 16, color: '#ffe49a', life: 0.28 },
     ];
     state.banner = null;
   } else if (name === 'play') {
     state.tide = 2;
     state.score.score = 14320;
     state.score.glimmer = 415;
-    state.score.chain = 5;
+    state.score.chain = 8;
     state.shore.lanterns = 3;
     state.beam.oil = 50;
     state.beam.angle = Math.atan2(552 - 380, 765 - 640);
     state.chainFlash = 0.52;
     state.riskFlash = 1;
-    state.popups = [{ text: '+400', x: 784, y: 521, risk: true, life: 0.8 }];
+    state.popups = [{ text: '+400', x: 784, y: 521, risk: true, life: 0.8, large: true }];
     state.wisps = [
       createWisp('splitter', 819, 427, 1.3, 2),
       createWisp('dart', 765, 552, 2.1, 2),
@@ -95,7 +100,7 @@ export function stageShot(name, state, seed) {
     state.score.chain = 0;
     state.shopSelection = 0;
     state.tidesHeld = 3;
-    state.ranks = [1, 0, 1, 0, 0, 0];
+    state.ranks = [2, 1, 2, 1, 1, 0];
     state.shore.lanterns = 3;
     state.banner = { title: 'TIDE 3 CLEARED  ·  +3,750 PERFECT TIDE', text: 'The water settles. Tune your light before Tide 4.' };
     state.wisps = [];
@@ -103,8 +108,8 @@ export function stageShot(name, state, seed) {
     state.tide = 6;
     state.tidesHeld = 6;
     state.mode = 'gameover';
-    state.score.score = 84200;
-    state.score.best = 84200;
+    state.score.score = 126800;
+    state.score.best = 126800;
     state.score.glimmer = 280;
     state.score.chain = 0;
     state.shore.lanterns = 0;

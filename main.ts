@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -25,12 +25,16 @@ const captures = readdirSync(join(output, 'screenshots')).filter(name => !name.s
 const complete = captures.length === expected.length && expected.every((name, index) => captures[index] === name);
 let screenshotsWithinBudget = true;
 for (const name of captures) {
-  const stats = statSync(join(output, 'screenshots', name));
+  const imagePath = join(output, 'screenshots', name);
+  const stats = statSync(imagePath);
   const ok = stats.isFile() && stats.size <= 256 * 1024;
-  console.log(`${name}: ${stats.size} bytes ${ok ? 'OK' : 'OVER'}`);
+  const { width, height } = jpegDimensions(readFileSync(imagePath));
+  const dimensionsOk = width === 1280 && height === 720;
+  console.log(`${name}: ${stats.size} bytes ${ok ? 'OK' : 'OVER'} · ${width}x${height} ${dimensionsOk ? 'OK' : 'MISMATCH'}`);
   screenshotsWithinBudget &&= ok;
+  screenshotsWithinBudget &&= dimensionsOk;
 }
-if (!screenshotsWithinBudget) throw new Error('Screenshot files must each be at most 256 KiB.');
+if (!screenshotsWithinBudget) throw new Error('Screenshot files must each be at most 256 KiB and 1280x720.');
 if (complete) {
   const dossier = buildDossier(output, {
     text_max_bytes: 163840,
@@ -57,6 +61,24 @@ function measureOutput(directory: string): { files: number; entries: number; byt
   }
   return total;
 }
+
+function jpegDimensions(data: Buffer): { width: number; height: number } {
+  if (data[0] !== 0xff || data[1] !== 0xd8) throw new Error('Screenshot is not a JPEG.');
+  const sofMarkers = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  let offset = 2;
+  while (offset + 3 < data.length) {
+    if (data[offset] !== 0xff) { offset++; continue; }
+    while (data[offset] === 0xff) offset++;
+    const marker = data[offset++];
+    if (marker === 0xd9 || marker === 0xda) break;
+    if (marker >= 0xd0 && marker <= 0xd7 || marker === 0x01) continue;
+    const length = data.readUInt16BE(offset);
+    if (sofMarkers.has(marker)) return { height: data.readUInt16BE(offset + 3), width: data.readUInt16BE(offset + 5) };
+    offset += length;
+  }
+  throw new Error('JPEG has no readable SOF dimensions.');
+}
+
 const total = measureOutput(output);
 if (total.entries > 1000 || total.bytes > 64 * 1024 * 1024) throw new Error('Output exceeds the competition budget.');
-console.log(`TIDELIGHT: ${total.files} files, ${total.entries} entries, ${total.bytes} bytes${complete ? ' · dossier ready' : ' · awaiting captures'}`);
+console.log(`TIDELIGHT: ${total.bytes} total bytes across ${total.files} files${complete ? ' · dossier ready' : ' · awaiting captures'}`);
